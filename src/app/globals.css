@@ -1,0 +1,416 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+
+  /* Emil Kowalski custom easing curves */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Crisp Light Theme surface tokens (Apple / Linear neutral palette) */
+  --canvas: #f5f5f7;
+  --surface: #ffffff;
+  --surface-subtle: #fafafa;
+  --surface-muted: #efeff2;
+  --surface-glass: rgba(255, 255, 255, 0.78);
+  --surface-blur: blur(18px) saturate(180%);
+  --ink: #111827;
+  --ink-secondary: #4b5563;
+  --ink-muted: #6b7280;
+  --accent: #0066cc;
+  --accent-ink: #ffffff;
+  --danger: #c81e1e;
+  --success: #0e7c59;
+
+  /* Hairline semi-transparent shadows instead of harsh solid borders */
+  --shadow-hairline: 0 0 0 1px rgba(17, 24, 39, 0.07), 0 1px 2px rgba(17, 24, 39, 0.04);
+  --shadow-card: 0 0 0 1px rgba(17, 24, 39, 0.06), 0 4px 12px rgba(17, 24, 39, 0.04), 0 12px 28px rgba(17, 24, 39, 0.05);
+  --shadow-card-hover: 0 0 0 1px rgba(17, 24, 39, 0.09), 0 6px 14px rgba(17, 24, 39, 0.06), 0 20px 42px rgba(17, 24, 39, 0.08);
+  --shadow-modal: 0 0 0 1px rgba(17, 24, 39, 0.08), 0 24px 64px rgba(17, 24, 39, 0.18);
+  --shadow-popover: 0 0 0 1px rgba(17, 24, 39, 0.08), 0 10px 28px rgba(17, 24, 39, 0.12);
+  --border-subtle: rgba(17, 24, 39, 0.08);
+  --border-input: rgba(17, 24, 39, 0.22);
+}
+
+html {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+  line-height: 1.5;
+  background-color: var(--canvas);
+  color: var(--ink);
+  scroll-padding-top: 96px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  min-block-size: 100dvh;
+  background-color: var(--canvas);
+  color: var(--ink);
+}
+
+/* Optical display typography (Apple Design §15) */
+.display-title {
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  font-optical-sizing: auto;
+}
+
+.section-title {
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.eyebrow {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unified frosted glass card surface shared identically by navbar & all content boxes */
+.floating-nav,
+.surface-card {
+  background-color: var(--surface-glass);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  box-shadow: var(--shadow-card);
+}
+
+.surface-hairline {
+  background-color: var(--surface);
+  box-shadow: var(--shadow-hairline);
+}
+
+/* Tactile button / pressable response on pointer-down */
+.pressable {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 180ms ease,
+    box-shadow 200ms var(--ease-out),
+    opacity 180ms ease;
+}
+
+.pressable:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(0.97);
+}
+
+/* Hover states strictly gated behind fine pointer (prevents sticky hover on touch) */
+@media (hover: hover) and (pointer: fine) {
+  .folder-portal:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  .folder-portal:hover .folder-sheet-back {
+    transform: translateY(-6px) rotate(-2deg);
+  }
+
+  .folder-portal:hover .folder-sheet-front {
+    transform: translateY(-9px) rotate(1.5deg);
+  }
+
+  .folder-portal:hover .folder-flap {
+    transform: perspective(600px) rotateX(-16deg);
+  }
+
+  .interactive-row:hover {
+    background-color: var(--surface);
+    box-shadow: var(--shadow-hairline);
+  }
+}
+
+.folder-portal {
+  transition:
+    transform 240ms var(--ease-out),
+    box-shadow 240ms var(--ease-out);
+}
+
+.folder-sheet-back,
+.folder-sheet-front,
+.folder-flap {
+  transition: transform 240ms var(--ease-out);
+  transform-origin: bottom center;
+}
+
+/* Drag handle scoped touch-action & user-select (MWG drag-and-drop) */
+.drag-handle {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+/* Base UI Dialog / AlertDialog animations & scroll containment */
+.ui-backdrop {
+  background-color: rgba(10, 14, 23, 0.42);
+  backdrop-filter: blur(4px);
+  transition: opacity 220ms var(--ease-out);
+  overscroll-behavior: contain;
+}
+
+.ui-backdrop[data-starting-style],
+.ui-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.ui-modal {
+  transform-origin: center;
+  background-color: var(--surface);
+  box-shadow: var(--shadow-modal);
+  overscroll-behavior: contain;
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+}
+
+.ui-modal[data-starting-style],
+.ui-modal[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+/* Origin-aware Base UI Tooltip */
+.ui-tooltip {
+  transform-origin: var(--transform-origin);
+  box-shadow: var(--shadow-popover);
+  transition:
+    opacity 125ms var(--ease-out),
+    transform 125ms var(--ease-out);
+}
+
+.ui-tooltip[data-starting-style],
+.ui-tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.ui-tooltip[data-instant] {
+  transition-duration: 0ms;
+}
+
+/* Staggered card entrance (occasional/initial view only; decorative) */
+.stagger-card {
+  opacity: 0;
+  transform: translateY(8px);
+  animation: cardFadeIn 260ms var(--ease-out) forwards;
+}
+
+@keyframes cardFadeIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Accessible focus rings */
+:where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Form inputs: >= 16px on mobile to avoid iOS zoom, clear border contrast */
+input.field-control,
+select.field-control {
+  font-size: max(1rem, 1em);
+  min-block-size: 44px;
+  border: 1px solid var(--border-input);
+  background-color: var(--surface);
+  color: var(--ink);
+}
+
+:is(input.field-control:user-invalid, input.field-control.user-invalid-fallback) {
+  border-color: var(--danger);
+}
+
+@media (pointer: coarse) {
+  input.field-control,
+  select.field-control {
+    min-block-size: 48px;
+  }
+}
+
+/* Visually hidden utility (skip links opt out on focus) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus {
+  position: fixed;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  z-index: 100;
+  padding: 0.625rem 1rem;
+  border-radius: 10px;
+  background-color: var(--ink);
+  color: var(--surface);
+  font-weight: 600;
+  box-shadow: var(--shadow-popover);
+}
+
+/* Responsive accessible table (modern-web-guidance: responsive-table) */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(640px, 72dvh);
+  container-type: inline-size;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  background-color: var(--surface-glass);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  box-shadow: var(--shadow-card);
+}
+
+.roster-table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: start;
+}
+
+.roster-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: var(--surface-subtle);
+  border-block-end: 1px solid var(--border-subtle);
+  text-align: start;
+}
+
+.roster-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background-color: var(--surface);
+  font-weight: 600;
+  text-align: start;
+}
+
+@container (width < 640px) {
+  .roster-table,
+  .roster-table caption,
+  .roster-table thead,
+  .roster-table tbody,
+  .roster-table tr,
+  .roster-table th,
+  .roster-table td {
+    display: block;
+  }
+
+  .roster-table thead {
+    display: none;
+  }
+
+  .roster-table tbody tr {
+    margin: 0.75rem;
+    padding: 0.75rem;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    box-shadow: var(--shadow-hairline);
+  }
+
+  .roster-table tbody th {
+    position: static;
+    background-color: transparent;
+    padding: 0.25rem 0;
+    font-size: 0.95rem;
+  }
+
+  .roster-table tbody td {
+    padding: 0.25rem 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .roster-table tbody td::before {
+    content: attr(data-label);
+    color: var(--ink-muted);
+    font-weight: 500;
+    font-size: 0.78rem;
+  }
+}
+
+/* Reduced motion, reduced transparency, high contrast, forced colors (Apple §14 + MWG) */
+@media (prefers-reduced-motion: reduce) {
+  .pressable,
+  .folder-portal,
+  .folder-sheet-back,
+  .folder-sheet-front,
+  .folder-flap,
+  .ui-modal,
+  .ui-backdrop,
+  .ui-tooltip {
+    transition: opacity 180ms ease !important;
+    transform: none !important;
+  }
+
+  .stagger-card {
+    animation: fadeOnly 180ms ease forwards;
+    transform: none !important;
+  }
+
+  @keyframes fadeOnly {
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .floating-nav,
+  .surface-card,
+  .table-wrapper {
+    background-color: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .ui-backdrop {
+    background-color: rgba(10, 14, 23, 0.75);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border-subtle: rgba(17, 24, 39, 0.35);
+    --border-input: rgba(17, 24, 39, 0.7);
+  }
+
+  .surface-card,
+  .surface-hairline,
+  .floating-nav {
+    border: 1.5px solid var(--border-subtle);
+  }
+}
+
+@media (forced-colors: active) {
+  .surface-card,
+  .surface-hairline,
+  .floating-nav,
+  .ui-modal {
+    border: 1px solid CanvasText;
+  }
+}

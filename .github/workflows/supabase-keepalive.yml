@@ -1,0 +1,32 @@
+name: Keep Supabase Active
+
+on:
+  schedule:
+    # Runs every 3 days at 06:00 UTC to prevent Supabase free-tier auto-pausing (7-day inactivity limit)
+    - cron: '0 6 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    name: Ping Supabase REST API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify secrets are configured
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Missing SUPABASE_URL or SUPABASE_KEY repository secret."
+            exit 1
+          fi
+
+      - name: Query departments table to register database activity
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          response=$(curl --silent --show-error --fail-with-body \
+            -H "apikey: ${SUPABASE_KEY}" \
+            "${SUPABASE_URL%/}/rest/v1/departments?select=code&limit=1")
+          echo "Supabase active at $(date -u +"%Y-%m-%dT%H:%M:%SZ"): $response"
