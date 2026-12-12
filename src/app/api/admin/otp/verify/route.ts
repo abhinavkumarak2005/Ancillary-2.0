@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
     await logPortalEvent({
       role: 'admin',
       eventType: 'login_verified',
-      detail: 'Admin signed into dashboard',
+      detail: `Admin signed into dashboard (${challenge.email})`,
     });
 
     await setAdminSessionCookie();

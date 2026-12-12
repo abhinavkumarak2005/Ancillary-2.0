@@ -114,6 +114,34 @@ export async function sendOtpEmail(params: SendOtpEmailParams): Promise<void> {
   });
 }
 
-export function getAdminOtpEmail(): string {
-  return (process.env.ADMIN_OTP_EMAIL || '2301107036@ptuniv.edu.in').trim().toLowerCase();
+export function getAllowedAdminEmails(): string[] {
+  const raw =
+    process.env.ADMIN_OTP_EMAILS ||
+    process.env.ADMIN_OTP_EMAIL ||
+    '2301107036@ptuniv.edu.in,salini@ptuniv.edu.in';
+  return Array.from(
+    new Set(
+      raw
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+}
+
+export function normalizeAdminEmailInput(input: string): string | null {
+  const raw = input.trim().toLowerCase();
+  if (!raw) return null;
+  if (raw.includes('@')) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw) ? raw : null;
+  }
+  if (/^[a-z0-9._-]+$/.test(raw)) {
+    return `${raw}@ptuniv.edu.in`;
+  }
+  return null;
+}
+
+export function isAllowedAdminEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  return getAllowedAdminEmails().includes(normalized);
 }

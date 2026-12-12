@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { generateSixDigitOtp, hashOtp } from '@/lib/auth';
-import { getAdminOtpEmail, sendOtpEmail } from '@/lib/mailer';
+import { isAllowedAdminEmail, normalizeAdminEmailInput, sendOtpEmail } from '@/lib/mailer';
 import {
   createSupabaseAdmin,
   ensureDatabaseSeeded,
@@ -13,20 +13,41 @@ export const dynamic = 'force-dynamic';
 const ADMIN_OTP_EXPIRY_MINUTES = 10;
 const ADMIN_RESEND_COOLDOWN_SECONDS = 30;
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   try {
     const seed = await ensureDatabaseSeeded();
     if (seed.setupRequired) {
       return NextResponse.json({ error: seed.setupError }, { status: 503 });
     }
 
-    const adminEmail = getAdminOtpEmail();
+    const body = (await request.json().catch(() => ({}))) as { email?: string };
+    const normalizedEmail = normalizeAdminEmailInput(String(body.email || ''));
+    if (!normalizedEmail) {
+      return NextResponse.json(
+        { error: 'Enter a valid administrator @ptuniv.edu.in email address.' },
+        { status: 400 }
+      );
+    }
+
+    if (!isAllowedAdminEmail(normalizedEmail)) {
+      await logPortalEvent({
+        role: 'admin',
+        eventType: 'login_rejected',
+        detail: `Unauthorized admin OTP email attempt: ${normalizedEmail}`,
+      });
+      return NextResponse.json(
+        { error: 'This email address is not authorized for Admin console access.' },
+        { status: 403 }
+      );
+    }
+
     const supabase = createSupabaseAdmin();
 
     const { data: recentChallenge } = await supabase
       .from('otp_challenges')
       .select('created_at')
       .eq('role', 'admin')
+      .eq('email', normalizedEmail)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -55,7 +76,7 @@ export async function POST() {
       id: challengeId,
       role: 'admin',
       reg_no: null,
-      email: adminEmail,
+      email: normalizedEmail,
       code_hash: hashOtp(challengeId, otpCode),
       expires_at: expiresAt,
     });
@@ -65,12 +86,12 @@ export async function POST() {
     await logPortalEvent({
       role: 'admin',
       eventType: 'otp_requested',
-      detail: 'Admin console OTP requested',
+      detail: `Admin console OTP requested for ${normalizedEmail}`,
     });
 
     try {
       await sendOtpEmail({
-        to: adminEmail,
+        to: normalizedEmail,
         portalTitle: 'Admin Console Verification',
         recipientName: 'Portal Administrator',
         accountId: 'ADMIN-CONSOLE',
@@ -82,14 +103,14 @@ export async function POST() {
       await logPortalEvent({
         role: 'admin',
         eventType: 'otp_sent',
-        detail: 'Admin OTP sent via Gmail SMTP',
+        detail: `Admin OTP delivered via Gmail SMTP to ${normalizedEmail}`,
       });
     } catch (smtpError) {
       const errMsg = smtpError instanceof Error ? smtpError.message : 'SMTP delivery failed.';
       await logPortalEvent({
         role: 'admin',
         eventType: 'otp_failed',
-        detail: errMsg,
+        detail: `${normalizedEmail}: ${errMsg}`,
       });
       return NextResponse.json(
         { error: `Failed to send Admin OTP email: ${errMsg}` },
@@ -97,9 +118,9 @@ export async function POST() {
       );
     }
 
-    // Intentionally do NOT return the admin email address to the client UI.
     return NextResponse.json({
       challengeId,
+      email: normalizedEmail,
       expiresAt,
       cooldownSeconds: ADMIN_RESEND_COOLDOWN_SECONDS,
     });

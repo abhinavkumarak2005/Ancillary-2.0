@@ -8,6 +8,7 @@ import { OTPInput, REGEXP_ONLY_DIGITS } from 'input-otp';
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Award,
   BellRing,
@@ -57,6 +58,7 @@ interface InitialAdminState {
 
 interface AdminChallenge {
   challengeId: string;
+  email: string;
   expiresAt: string;
   requestedAtMs: number;
   cooldownSeconds: number;
@@ -102,8 +104,10 @@ export function AdminPortal({ initialState }: { initialState: InitialAdminState 
     initialState.dashboard ?? null
   );
 
-  // Admin OTP Login state (strictly zero email display!)
+  // Admin OTP Login state (strictly zero hardcoded admin emails in client!)
   const [authView, setAuthView] = useState<'folder' | 'otp'>('folder');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminEmailError, setAdminEmailError] = useState<string | null>(null);
   const [sendingOtp, setSendingOtp] = useState(false);
   const [challenge, setChallenge] = useState<AdminChallenge | null>(null);
   const [otpCode, setOtpCode] = useState('');
@@ -198,29 +202,44 @@ export function AdminPortal({ initialState }: { initialState: InitialAdminState 
   );
 
   // Admin OTP handlers
-  const handleSendAdminOtp = async () => {
+  const handleSendAdminOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const targetEmail = (challenge ? challenge.email : adminEmail).trim().toLowerCase();
+    if (!targetEmail) {
+      setAdminEmailError('Enter the authorized administrator email address.');
+      return;
+    }
+
     setSendingOtp(true);
+    setAdminEmailError(null);
     setOtpError(null);
     const toastId = toast.loading('Sending Admin verification OTP...');
 
     try {
-      const res = await fetch('/api/admin/otp/send', { method: 'POST' });
+      const res = await fetch('/api/admin/otp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: targetEmail }),
+      });
       const payload = await res.json();
       if (!res.ok) {
-        toast.error(payload.error || 'Could not send Admin OTP.', { id: toastId });
+        const msg = payload.error || 'Could not send Admin OTP.';
+        toast.error(msg, { id: toastId });
+        if (!challenge) setAdminEmailError(msg);
         return;
       }
       setChallenge({
         challengeId: payload.challengeId,
+        email: payload.email || targetEmail,
         expiresAt: payload.expiresAt,
         requestedAtMs: Date.now(),
         cooldownSeconds: payload.cooldownSeconds ?? 30,
       });
       setOtpCode('');
       setNowMs(Date.now());
-      toast.success('6-digit Admin OTP sent.', {
+      toast.success(`6-digit Admin OTP sent to ${payload.email || targetEmail}.`, {
         id: toastId,
-        description: 'Check the administrator inbox (and Spam/Junk folder).',
+        description: 'Check Spam / Junk folder if it does not appear in Inbox.',
       });
     } catch {
       toast.error('Network error while requesting Admin OTP.', { id: toastId });
@@ -752,29 +771,72 @@ export function AdminPortal({ initialState }: { initialState: InitialAdminState 
               </h1>
               <p className="mt-2 text-sm text-[var(--ink-secondary)]">
                 {challenge
-                  ? 'Enter the 6-digit verification code sent to the administrator inbox.'
-                  : 'Request a one-time verification code to access the Batch 2025–2029 Ancillary Admin Dashboard.'}
+                  ? `Enter the 6-digit verification code sent to ${challenge.email}.`
+                  : 'Enter whom to send the one-time verification code to access the Ancillary Admin Dashboard.'}
               </p>
 
               {!challenge ? (
-                <div className="mt-6 space-y-4">
+                <form onSubmit={handleSendAdminOtp} className="mt-6 space-y-4" noValidate>
+                  <div>
+                    <label
+                      htmlFor="admin-email-input"
+                      className="block text-xs font-semibold text-[var(--ink)]"
+                    >
+                      Administrator Email
+                    </label>
+                    <p id="admin-email-hint" className="mt-0.5 mb-2 text-xs text-[var(--ink-muted)]">
+                      Enter an authorized <code className="font-mono">@ptuniv.edu.in</code> admin
+                      email to receive the OTP.
+                    </p>
+                    <input
+                      id="admin-email-input"
+                      name="email"
+                      type="email"
+                      value={adminEmail}
+                      onChange={(e) => {
+                        setAdminEmail(e.target.value);
+                        if (adminEmailError) setAdminEmailError(null);
+                      }}
+                      placeholder="name@ptuniv.edu.in"
+                      autoComplete="email"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      enterKeyHint="send"
+                      required
+                      aria-invalid={adminEmailError ? 'true' : 'false'}
+                      aria-describedby={
+                        adminEmailError ? 'admin-email-hint admin-email-error' : 'admin-email-hint'
+                      }
+                      className="field-control w-full rounded-xl px-3.5 text-sm font-mono"
+                    />
+                    {adminEmailError && (
+                      <p
+                        id="admin-email-error"
+                        className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[var(--danger)]"
+                      >
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{adminEmailError}</span>
+                      </p>
+                    )}
+                  </div>
+
                   <button
-                    type="button"
+                    type="submit"
                     disabled={sendingOtp || setupState.setupRequired}
-                    onClick={() => void handleSendAdminOtp()}
                     className="pressable flex w-full items-center justify-center gap-2 rounded-full bg-[var(--ink)] px-5 py-3 text-sm font-semibold text-[var(--surface)] shadow-sm cursor-pointer disabled:opacity-50"
                   >
                     <Send className="h-4 w-4" aria-hidden="true" />
                     <span>{sendingOtp ? 'Sending Admin OTP...' : 'Send Admin OTP'}</span>
                   </button>
-                </div>
+                </form>
               ) : (
                 <form onSubmit={handleVerifyAdminOtp} className="mt-6 space-y-5">
                   <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs surface-hairline">
-                    <span className="font-medium text-[var(--ink-secondary)]">
-                      Verification Code Active
+                    <span className="font-mono text-[var(--ink-secondary)] truncate">
+                      {challenge.email}
                     </span>
-                    <span className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--ink)] tabular-nums">
+                    <span className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--ink)] tabular-nums shrink-0">
                       <Timer className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
                       <span>
                         {String(expMin).padStart(2, '0')}:{String(expSec).padStart(2, '0')}
@@ -844,7 +906,20 @@ export function AdminPortal({ initialState }: { initialState: InitialAdminState 
                     )}
                   </div>
 
-                  <div className="flex items-center justify-end">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChallenge(null);
+                        setOtpCode('');
+                        setOtpError(null);
+                      }}
+                      className="pressable inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] cursor-pointer"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Change Email</span>
+                    </button>
+
                     <button
                       type="button"
                       disabled={sendingOtp || cooldownLeft > 0}
